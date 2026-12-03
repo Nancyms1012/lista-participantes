@@ -73,6 +73,22 @@
     const quien = c.pagos.map((x) => x.nombre).join(", ");
     return `<span class="pago-posible" title="Datos enviados por: ${esc(quien)}. Revisá si es la misma persona.">🟡 Posible: ${esc(quien)}</span>`;
   }
+  // Puesto(s) de la(s) persona(s) inscrita(s) que coincide(n) con este envío de pago
+  function puestosDePago(pg) {
+    const c = cruce.porPago[pg.id];
+    if (!c) return [];
+    return [...new Set(c.participantes.map((x) => puestoDe(x)).filter(Boolean))].sort((a, b) => a - b);
+  }
+  function celdaPuestoPago(pg) {
+    const c = cruce.porPago[pg.id];
+    if (!c) return "—";
+    const ps = puestosDePago(pg);
+    if (!ps.length) return '<span class="pago-no" title="La persona aún no tiene puesto asignado">Sin puesto</span>';
+    const txt = ps.join(", ");
+    return c.estado === "si"
+      ? esc(txt)
+      : `<span class="pago-posible" title="Coincidencia posible: revisá que sea la misma persona">${esc(txt)} 🟡</span>`;
+  }
   function celdaInscrito(pg) {
     const c = cruce.porPago[pg.id];
     if (!c) return '<span class="pago-no" title="Ningún inscrito tiene este nombre. Puede que escribió otro nombre o aún no se registra.">⚠ No aparece</span>';
@@ -112,22 +128,24 @@
         <td data-label="Método"><span class="badge-metodo ${p.metodo}">${metodoTexto(p.metodo)}</span></td>
         <td data-label="Teléfono / IBAN" class="nw">${esc(valorTexto(p))}</td>
         <td data-label="Inscrito">${celdaInscrito(p)}</td>
+        <td data-label="Puesto">${celdaPuestoPago(p)}</td>
         <td data-label="Fecha">${esc(fechaTexto(p.fecha))}</td>
         <td class="acciones"><button class="peligro" data-del-pago="${esc(p.id)}">Eliminar</button></td>
       </tr>`
           )
           .join("")
-      : '<tr><td colspan="7">' + (pagos.length ? "Sin resultados." : "Todavía no hay datos de pago enviados.") + "</td></tr>";
+      : '<tr><td colspan="8">' + (pagos.length ? "Sin resultados." : "Todavía no hay datos de pago enviados.") + "</td></tr>";
   }
   function descargarPagosXlsx() {
     const filas = [
-      ["Nombre", "Método", "Teléfono / IBAN", "Inscrito", "Fecha"],
+      ["Nombre", "Método", "Teléfono / IBAN", "Inscrito", "Puesto", "Fecha"],
       ...pagos.map((p) => {
         const c = cruce.porPago[p.id];
-        return [p.nombre, metodoTexto(p.metodo), p.valor, c ? (c.estado === "si" ? "Sí" : "Posible") : "No", fechaExport(p.fecha)];
+        const ps = puestosDePago(p);
+        return [p.nombre, metodoTexto(p.metodo), p.valor, c ? (c.estado === "si" ? "Sí" : "Posible") : "No", ps.length === 1 ? ps[0] : ps.join(", "), fechaExport(p.fecha)];
       }),
     ];
-    const bytes = window.crearXlsx({ hoja: "Pagos", anchos: [36, 14, 30, 10, 20], filas });
+    const bytes = window.crearXlsx({ hoja: "Pagos", anchos: [36, 14, 30, 10, 10, 20], filas });
     descargarArchivo(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `pagos-${hoy()}.xlsx`);
   }
 
