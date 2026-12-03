@@ -103,14 +103,36 @@
     // IBAN en bloques de 4 para leerlo mejor
     return p.metodo === "iban" ? p.valor.replace(/(.{4})/g, "$1 ").trim() : p.valor;
   }
+  // Ordena los envíos de pago según el selector (fecha, puesto o nombre).
+  // Por puesto: 1, 2, 3... y al final los que no tienen puesto o no coinciden con ningún inscrito.
+  function ordenarPagos(lista) {
+    const modo = $("orden-pagos").value;
+    const copia = [...lista];
+    const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es");
+    if (modo === "nombre") return copia.sort(porNombre);
+    if (modo === "puesto") {
+      const clave = (p) => {
+        const ps = puestosDePago(p);
+        return ps.length ? ps[0] : Infinity;
+      };
+      return copia.sort((a, b) => {
+        const ka = clave(a), kb = clave(b);
+        if (ka === kb) return porNombre(a, b);
+        return ka - kb; // Infinity al final
+      });
+    }
+    return copia; // fecha: ya vienen por orden de envío
+  }
   function pintarPagos() {
     $("pagos-enlace").textContent = location.origin + "/pago.html";
     const q = $("buscar-pagos").value.trim().toLowerCase().replace(/\s/g, "");
     const fm = $("filtro-metodo").value;
-    const filas = pagos.filter(
-      (p) =>
-        (!fm || p.metodo === fm) &&
-        (!q || p.nombre.toLowerCase().replace(/\s/g, "").includes(q) || p.valor.toLowerCase().includes(q))
+    const filas = ordenarPagos(
+      pagos.filter(
+        (p) =>
+          (!fm || p.metodo === fm) &&
+          (!q || p.nombre.toLowerCase().replace(/\s/g, "").includes(q) || p.valor.toLowerCase().includes(q))
+      )
     );
     const nS = pagos.filter((p) => p.metodo === "sinpe").length;
     const nI = pagos.filter((p) => p.metodo === "iban").length;
@@ -139,7 +161,7 @@
   function descargarPagosXlsx() {
     const filas = [
       ["Nombre", "Método", "Teléfono / IBAN", "Inscrito", "Puesto", "Fecha"],
-      ...pagos.map((p) => {
+      ...ordenarPagos(pagos).map((p) => {
         const c = cruce.porPago[p.id];
         const ps = puestosDePago(p);
         return [p.nombre, metodoTexto(p.metodo), p.valor, c ? (c.estado === "si" ? "Sí" : "Posible") : "No", ps.length === 1 ? ps[0] : ps.join(", "), fechaExport(p.fecha)];
@@ -469,6 +491,7 @@
   });
   $("buscar-pagos").addEventListener("input", pintarPagos);
   $("filtro-metodo").addEventListener("change", pintarPagos);
+  $("orden-pagos").addEventListener("change", pintarPagos);
   $("xlsx-pagos").addEventListener("click", () => {
     try {
       descargarPagosXlsx();

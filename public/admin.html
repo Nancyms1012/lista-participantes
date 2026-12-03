@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Administración - Participantes</title>
-  <link rel="stylesheet" href="styles.css?v=20261105h">
+  <link rel="stylesheet" href="styles.css?v=20261105i">
 </head>
 <body>
   <div class="contenedor" id="login-box">
@@ -176,6 +176,11 @@
           <option value="sinpe">SINPE Móvil</option>
           <option value="iban">IBAN</option>
         </select>
+        <select id="orden-pagos" class="filtro" title="Ordenar la tabla">
+          <option value="fecha">Ordenar: más antiguos primero</option>
+          <option value="puesto">Ordenar: por puesto</option>
+          <option value="nombre">Ordenar: por nombre</option>
+        </select>
         <button id="copiar-enlace" class="secundario">🔗 Copiar enlace</button>
         <button id="xlsx-pagos">⬇ Excel (.xlsx)</button>
       </div>
@@ -190,8 +195,8 @@
     </div>
   </div>
 
-  <script src="cruce.js?v=20261105h"></script>
-  <script src="xlsx.js?v=20261105h"></script>
-  <script src="admin.js?v=20261105h"></script>
+  <script src="cruce.js?v=20261105i"></script>
+  <script src="xlsx.js?v=20261105i"></script>
+  <script src="admin.js?v=20261105i"></script>
 </body>
 </html>
