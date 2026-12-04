@@ -266,3 +266,10 @@ input.origen-input { width: 150px; min-width: 0; padding: 6px 8px; font-size: .9
 input.origen-input.guardado { border-color: var(--primary); background: #e6f4ee; }
 input.origen-input.fallo { border-color: var(--error); background: #fdecea; }
 .chip-origen { background: #eef3fb; color: #0b3d91; }
+
+/* Totales de Pagos en filas: la primera siempre en una sola línea (en pantallas anchas) */
+.totales-pago .fila-totales { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+@media (min-width: 900px) {
+  .totales-pago .fila-totales.una-linea { flex-wrap: nowrap; }
+  .totales-pago .fila-totales.una-linea .chip { white-space: nowrap; }
+}

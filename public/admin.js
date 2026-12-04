@@ -176,27 +176,18 @@
   }
 
   // Comparación entre lo que se recibió y lo que hay que pagar
-  function chipsRecibido(totalAPagar, totalPagado) {
+  function chipsRecibido(totalPagado) {
     const rec = pagosConfig.recibido;
     if (!Number.isFinite(rec)) {
-      return '<span class="chip chip-total chip-nota">Anotá el monto recibido para ver cuánto sobra o falta.</span>';
+      return '<span class="chip chip-total chip-nota">Anotá el monto recibido para ver el saldo disponible.</span>';
     }
-    const dif = rec - totalAPagar; // contra el total de todos los envíos con monto
     const saldo = rec - totalPagado; // lo que queda en mano después de lo ya pagado
-    const chipDif =
-      dif > 0
-        ? `<span class="chip chip-total">➕ Sobran vs. total a pagar: <b>${colones(dif)}</b></span>`
-        : dif < 0
-        ? `<span class="chip chip-total chip-falta">⚠ Faltan para cubrir el total: <b>${colones(-dif)}</b></span>`
-        : '<span class="chip chip-total">✔ Lo recibido cubre el total justo</span>';
     const chipSaldo =
       saldo >= 0
-        ? `<span class="chip chip-total chip-sel">🏦 Saldo disponible (recibido − ya pagado): <b>${colones(saldo)}</b></span>`
+        ? `<span class="chip chip-total chip-sel">🏦 Saldo disponible: <b>${colones(saldo)}</b></span>`
         : `<span class="chip chip-total chip-falta">⚠ Pagado de más que lo recibido: <b>${colones(-saldo)}</b></span>`;
-    return `<span class="chip chip-total">📥 Recibido: <b>${colones(rec)}</b></span>` + chipDif + chipSaldo;
+    return `<span class="chip chip-total">📥 Recibido: <b>${colones(rec)}</b></span>` + chipSaldo;
   }
-
-  // Totales en colones: a pagar, ya pagado, pendiente (y lo que se ve si hay filtros)
   function actualizarTotalesPagos() {
     const total = pagos.reduce((s, p) => s + montoDe(p), 0);
     const conMonto = pagos.filter((p) => montoDe(p) > 0).length;
@@ -206,13 +197,18 @@
     const totalPend = pendientesL.reduce((s, p) => s + montoDe(p), 0);
     const filtrando = pagosVisibles.length !== pagos.length;
     const visibles = pagosVisibles.reduce((s, p) => s + montoDe(p), 0);
-    $("pagos-totales").innerHTML =
+    const fila1 =
       `<span class="chip chip-total">💰 Total a pagar: <b>${colones(total)}</b> <small>(${conMonto} de ${pagos.length} con monto)</small></span>` +
       `<span class="chip chip-total chip-sel">✅ Ya pagado: <b>${colones(totalPagado)}</b> <small>(${pagadosL.length})</small></span>` +
-      `<span class="chip chip-total chip-pend">⏳ Pendiente: <b>${colones(totalPend)}</b> <small>(${pendientesL.length})</small></span>` +
+      `<span class="chip chip-total chip-pend">⏳ Pendiente: <b>${colones(totalPend)}</b> <small>(${pendientesL.length})</small></span>`;
+    const fila2 = chipsRecibido(totalPagado);
+    const fila3 =
       (filtrando ? `<span class="chip chip-total">Lo que se ve: <b>${colones(visibles)}</b> <small>(${pagosVisibles.length})</small></span>` : "") +
-      chipsRecibido(total, totalPagado) +
       chipsOrigen();
+    $("pagos-totales").innerHTML =
+      `<div class="fila-totales una-linea">${fila1}</div>` +
+      `<div class="fila-totales">${fila2}</div>` +
+      (fila3 ? `<div class="fila-totales">${fila3}</div>` : "");
     const todos = $("sel-todos-pagos");
     const marcados = pagosVisibles.filter((p) => p.pagado).length;
     todos.checked = pagosVisibles.length > 0 && marcados === pagosVisibles.length;
