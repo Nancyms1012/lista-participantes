@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Administración - Participantes</title>
-  <link rel="stylesheet" href="styles.css?v=20261105j">
+  <link rel="stylesheet" href="styles.css?v=20261105k">
 </head>
 <body>
   <div class="contenedor" id="login-box">
@@ -180,6 +180,11 @@
         <select id="filtro-puesto-pagos" class="filtro" title="Filtrar por puesto de asistencia">
           <option value="">Todos los puestos</option>
         </select>
+        <select id="filtro-estado-pago" class="filtro" title="Filtrar por estado de pago">
+          <option value="">Pagados y pendientes</option>
+          <option value="pendiente">Solo pendientes</option>
+          <option value="pagado">Solo pagados</option>
+        </select>
         <select id="orden-pagos" class="filtro" title="Ordenar la tabla">
           <option value="fecha">Ordenar: más antiguos primero</option>
           <option value="puesto">Ordenar: por puesto</option>
@@ -191,7 +196,7 @@
       <div class="tabla-wrap">
         <table>
           <thead>
-            <tr><th><input type="checkbox" id="sel-todos-pagos" title="Seleccionar todos los que se ven" aria-label="Seleccionar todos"></th><th>#</th><th>Nombre</th><th>Método</th><th>Teléfono / IBAN</th><th>Inscrito</th><th>Puesto</th><th>Monto (₡)</th><th>Fecha</th><th></th></tr>
+            <tr><th><input type="checkbox" id="sel-todos-pagos" title="Marcar o desmarcar como pagados todos los que se ven" aria-label="Marcar todos como pagados"> Pagado</th><th>#</th><th>Nombre</th><th>Método</th><th>Teléfono / IBAN</th><th>Inscrito</th><th>Puesto</th><th>Monto (₡)</th><th>Fecha</th><th></th></tr>
           </thead>
           <tbody id="cuerpo-pagos"></tbody>
         </table>
@@ -199,8 +204,8 @@
     </div>
   </div>
 
-  <script src="cruce.js?v=20261105j"></script>
-  <script src="xlsx.js?v=20261105j"></script>
-  <script src="admin.js?v=20261105j"></script>
+  <script src="cruce.js?v=20261105k"></script>
+  <script src="xlsx.js?v=20261105k"></script>
+  <script src="admin.js?v=20261105k"></script>
 </body>
 </html>

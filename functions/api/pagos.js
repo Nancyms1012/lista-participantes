@@ -18,8 +18,9 @@ export async function onRequestDelete({ request, env }) {
   return json({ ok: true });
 }
 
-// PUT /api/pagos  { id, monto }  -> guarda el monto a pagar (en colones) de un envío (solo admin)
-// monto: número entero de colones (0 a 1.000.000.000). Vacío o null borra el monto.
+// PUT /api/pagos (solo admin). Dos usos:
+//   { id, monto }            -> guarda el monto a pagar en colones (entero; vacío o null lo borra)
+//   { id | ids, pagado }     -> marca o desmarca como PAGADO uno o varios envíos (guarda la fecha)
 export async function onRequestPut({ request, env }) {
   const fallo = verificarAdmin(request, env);
   if (fallo) return fallo;
@@ -31,6 +32,38 @@ export async function onRequestPut({ request, env }) {
     return json({ error: "Datos inválidos." }, 400);
   }
 
+  // ---- Marcar como pagado / pendiente (uno o varios)
+  if (typeof body.pagado === "boolean") {
+    const ids = Array.isArray(body.ids) ? body.ids : [body.id];
+    if (!ids.length || ids.length > 1000 || !ids.every((x) => /^[0-9a-f-]{36}$/.test(String(x)))) {
+      return json({ error: "Identificador inválido." }, 400);
+    }
+    const fecha = new Date().toISOString();
+    const resultado = {};
+    for (const id of ids) {
+      const key = `pago:${id}`;
+      const actual = await env.PARTICIPANTES.get(key, "json");
+      if (!actual) continue;
+      const registro = { ...actual };
+      if (body.pagado) {
+        // si ya estaba pagado se conserva la fecha original
+        registro.pagado = true;
+        registro.fechaPago = actual.pagado && actual.fechaPago ? actual.fechaPago : fecha;
+      } else {
+        delete registro.pagado;
+        delete registro.fechaPago;
+      }
+      await env.PARTICIPANTES.put(key, JSON.stringify(registro), { metadata: registro });
+      resultado[id] = { pagado: !!registro.pagado, fechaPago: registro.fechaPago || null };
+    }
+    if (!Object.keys(resultado).length) return json({ error: "Esos registros ya no existen. Actualizá la lista." }, 404);
+    return json({ ok: true, actualizados: resultado });
+  }
+
+  // ---- Monto en colones (solo si la petición trae "monto" de forma explícita)
+  if (!Object.prototype.hasOwnProperty.call(body, "monto")) {
+    return json({ error: "Petición incompleta: falta el monto o el estado de pago." }, 400);
+  }
   const id = String(body.id ?? "");
   if (!/^[0-9a-f-]{36}$/.test(id)) return json({ error: "Identificador inválido." }, 400);
 

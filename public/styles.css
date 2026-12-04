@@ -237,3 +237,7 @@ input.monto-input { width: 120px; min-width: 0; padding: 6px 8px; font-size: .95
 input.monto-input.guardado { border-color: var(--primary); background: #e6f4ee; }
 input.monto-input.fallo { border-color: var(--error); background: #fdecea; }
 #tab-pagos input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
+
+tr.pagada td { background: #f1f8f4; }
+tr.pagada input.monto-input { background: #f1f8f4; }
+.chip-pend { background: #fff3dc; color: #8a5a00; }
