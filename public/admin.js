@@ -135,6 +135,15 @@
 
   // Cuentas desde las que se transfirió (las que ya se escribieron al menos una vez)
   const origenesUsados = () => [...new Set(pagos.map((p) => p.origen).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  function refrescarOpcionesOrigen() {
+    const sel = $("filtro-origen");
+    const actual = sel.value;
+    sel.innerHTML =
+      '<option value="">Todas las cuentas</option>' +
+      origenesUsados().map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("") +
+      '<option value="__sin__">Sin cuenta anotada</option>';
+    sel.value = [...sel.options].some((o) => o.value === actual) ? actual : "";
+  }
   function refrescarListaOrigenes() {
     $("lista-origenes").innerHTML = origenesUsados().map((o) => `<option value="${esc(o)}"></option>`).join("");
   }
@@ -217,13 +226,8 @@
     const fe = $("filtro-estado-pago").value;
 
     // Opciones del filtro por cuenta de origen
+    refrescarOpcionesOrigen();
     const selO = $("filtro-origen");
-    const actualO = selO.value;
-    selO.innerHTML =
-      '<option value="">Todas las cuentas</option>' +
-      origenesUsados().map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("") +
-      '<option value="__sin__">Sin cuenta anotada</option>';
-    selO.value = [...selO.options].some((o) => o.value === actualO) ? actualO : "";
     const fo = selO.value;
     refrescarListaOrigenes();
 
@@ -735,10 +739,8 @@
       t.classList.add("guardado");
       setTimeout(() => t.classList.remove("guardado"), 1200);
       refrescarListaOrigenes();
+      refrescarOpcionesOrigen(); // solo el filtro y los totales: la tabla no se redibuja, así no se pierde el foco
       actualizarTotalesPagos();
-      // si cambió el conjunto de cuentas, se actualiza el filtro sin perder lo que se está viendo
-      const filtro = $("filtro-origen");
-      if (![...filtro.options].some((o) => o.value === nuevo) || (p === undefined)) pintarPagos();
     } catch (err) {
       t.classList.add("fallo");
       alert("No se pudo guardar: " + err.message);
