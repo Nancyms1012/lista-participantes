@@ -202,13 +202,15 @@
       `<span class="chip chip-total chip-sel">✅ Ya pagado: <b>${colones(totalPagado)}</b> <small>(${pagadosL.length})</small></span>` +
       `<span class="chip chip-total chip-pend">⏳ Pendiente: <b>${colones(totalPend)}</b> <small>(${pendientesL.length})</small></span>`;
     const fila2 = chipsRecibido(totalPagado);
-    const fila3 =
-      (filtrando ? `<span class="chip chip-total">Lo que se ve: <b>${colones(visibles)}</b> <small>(${pagosVisibles.length})</small></span>` : "") +
-      chipsOrigen();
+    const fila3 = chipsOrigen(); // cuentas desde las que se transfirió
+    const fila4 = filtrando
+      ? `<span class="chip chip-total">Lo que se ve: <b>${colones(visibles)}</b> <small>(${pagosVisibles.length})</small></span>`
+      : "";
     $("pagos-totales").innerHTML =
       `<div class="fila-totales una-linea">${fila1}</div>` +
       `<div class="fila-totales">${fila2}</div>` +
-      (fila3 ? `<div class="fila-totales">${fila3}</div>` : "");
+      (fila3 ? `<div class="fila-totales">${fila3}</div>` : "") +
+      (fila4 ? `<div class="fila-totales">${fila4}</div>` : "");
     const todos = $("sel-todos-pagos");
     const marcados = pagosVisibles.filter((p) => p.pagado).length;
     todos.checked = pagosVisibles.length > 0 && marcados === pagosVisibles.length;
