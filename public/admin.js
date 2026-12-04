@@ -65,6 +65,8 @@
     // campos de "monto recibido" (sin pisar lo que se esté escribiendo)
     if (document.activeElement !== $("monto-recibido")) $("monto-recibido").value = Number.isFinite(pagosConfig.recibido) ? pagosConfig.recibido : "";
     if (document.activeElement !== $("nota-recibido")) $("nota-recibido").value = pagosConfig.nota || "";
+    if (document.activeElement !== $("monto-otros")) $("monto-otros").value = Number.isFinite(pagosConfig.otros) ? pagosConfig.otros : "";
+    if (document.activeElement !== $("nota-otros")) $("nota-otros").value = pagosConfig.otrosNota || "";
   }
 
   // ---- Cruce participantes <-> pagos (por nombre) ----
@@ -202,6 +204,14 @@
       `<span class="chip chip-total chip-sel">✅ Ya pagado: <b>${colones(totalPagado)}</b> <small>(${pagadosL.length})</small></span>` +
       `<span class="chip chip-total chip-pend">⏳ Pendiente: <b>${colones(totalPend)}</b> <small>(${pendientesL.length})</small></span>`;
     const fila2 = chipsRecibido(totalPagado);
+    // "Otros": monto aparte que se suma al total general (no es de ninguna persona)
+    const otros = Number.isFinite(pagosConfig.otros) ? pagosConfig.otros : 0;
+    $("otros-resumen").textContent = otros > 0 ? "· " + colones(otros) : "";
+    const filaOtros =
+      otros > 0
+        ? `<span class="chip chip-total">➕ Otros: <b>${colones(otros)}</b>${pagosConfig.otrosNota ? ` <small>(${esc(pagosConfig.otrosNota)})</small>` : ""}</span>` +
+          `<span class="chip chip-total chip-sel">💰 Total general (personas + otros): <b>${colones(total + otros)}</b></span>`
+        : "";
     const fila3 = chipsOrigen(); // cuentas desde las que se transfirió
     const fila4 = filtrando
       ? `<span class="chip chip-total">Lo que se ve: <b>${colones(visibles)}</b> <small>(${pagosVisibles.length})</small></span>`
@@ -209,6 +219,8 @@
     $("pagos-totales").innerHTML =
       `<div class="fila-totales una-linea">${fila1}</div>` +
       `<div class="fila-totales">${fila2}</div>` +
+      (filaOtros ? `<div class="fila-totales">${filaOtros}</div>` : "");
+    $("pagos-cuentas").innerHTML =
       (fila3 ? `<div class="fila-totales">${fila3}</div>` : "") +
       (fila4 ? `<div class="fila-totales">${fila4}</div>` : "");
     const todos = $("sel-todos-pagos");
@@ -772,6 +784,48 @@
       pintarPagos();
     } catch (err) {
       avisoPagos("⚠ No se pudo guardar: " + err.message, "error");
+      await cargarPagos();
+    }
+  });
+  // Otros (monto aparte): el total general se actualiza al escribir; se guarda al salir del campo o con Enter
+  $("monto-otros").addEventListener("input", (e) => {
+    e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10);
+    if (e.target.value === "") delete pagosConfig.otros;
+    else pagosConfig.otros = Number(e.target.value);
+    actualizarTotalesPagos();
+  });
+  $("monto-otros").addEventListener("keydown", (e) => e.key === "Enter" && e.target.blur());
+  $("monto-otros").addEventListener("change", async (e) => {
+    const t = e.target;
+    t.classList.remove("guardado", "fallo");
+    try {
+      const r = await api("/api/pagos", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ otros: t.value }),
+      });
+      pagosConfig = r.config || {};
+      t.classList.add("guardado");
+      setTimeout(() => t.classList.remove("guardado"), 1200);
+      actualizarTotalesPagos();
+    } catch (err) {
+      t.classList.add("fallo");
+      alert("No se pudo guardar: " + err.message);
+      await cargarPagos();
+    }
+  });
+  $("nota-otros").addEventListener("keydown", (e) => e.key === "Enter" && e.target.blur());
+  $("nota-otros").addEventListener("change", async (e) => {
+    try {
+      const r = await api("/api/pagos", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ otrosNota: e.target.value }),
+      });
+      pagosConfig = r.config || {};
+      actualizarTotalesPagos();
+    } catch (err) {
+      alert("No se pudo guardar: " + err.message);
       await cargarPagos();
     }
   });

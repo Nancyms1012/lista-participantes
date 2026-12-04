@@ -273,3 +273,13 @@ input.origen-input.fallo { border-color: var(--error); background: #fdecea; }
   .totales-pago .fila-totales.una-linea { flex-wrap: nowrap; }
   .totales-pago .fila-totales.una-linea .chip { white-space: nowrap; }
 }
+
+/* Otros (monto aparte): plegado por defecto, todo en una línea */
+.otros-box { margin: 4px 0 10px; }
+.otros-box > summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 4px 0; list-style-position: inside; }
+.otros-box[open] > summary { color: #0b3d91; }
+.otros-box > summary span { color: var(--primary-dark); }
+.otros-linea { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; margin-top: 6px; }
+.otros-linea .monto-wrap { flex: 0 0 auto; }
+.otros-linea input#nota-otros { flex: 1 1 auto; min-width: 0; }
+.otros-box .ayuda { margin: 6px 0 0; }

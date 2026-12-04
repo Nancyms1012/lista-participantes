@@ -52,6 +52,30 @@ export async function onRequestPut({ request, env }) {
     return json({ error: "Datos inválidos." }, 400);
   }
 
+  // ---- "Otros": un monto aparte (no pertenece a ninguna persona) con su detalle
+  if (Object.prototype.hasOwnProperty.call(body, "otros") || Object.prototype.hasOwnProperty.call(body, "otrosNota")) {
+    const actual = (await env.PARTICIPANTES.get(LLAVE_CONFIG, "json")) || {};
+    const config = { ...actual };
+    if (Object.prototype.hasOwnProperty.call(body, "otros")) {
+      const m = parseMonto(body.otros);
+      if (m.error) return json({ error: m.error }, 400);
+      if (m.valor === null) delete config.otros;
+      else config.otros = m.valor;
+    }
+    if (Object.prototype.hasOwnProperty.call(body, "otrosNota")) {
+      const nota = String(body.otrosNota ?? "")
+        .replace(/[\u0000-\u001f\u007f]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 200);
+      if (nota) config.otrosNota = nota;
+      else delete config.otrosNota;
+    }
+    config.fecha = new Date().toISOString();
+    await env.PARTICIPANTES.put(LLAVE_CONFIG, JSON.stringify(config));
+    return json({ ok: true, config });
+  }
+
   // ---- Monto recibido (lo que otra persona nos deposita para repartir) y su detalle
   if (Object.prototype.hasOwnProperty.call(body, "recibido")) {
     const m = parseMonto(body.recibido);
