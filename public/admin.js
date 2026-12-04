@@ -4,6 +4,8 @@
   let datos = [];
   let asignacion = null;
   let pagos = [];
+  const seleccionPagos = new Set(); // ids de envíos marcados con la casilla
+  let pagosVisibles = []; // envíos que se ven en la tabla (según filtros)
   let cruce = { porCedula: {}, porPago: {} }; // resultado del cruce participantes <-> pagos
   let editando = null; // cédula de la fila que se está editando
   const TALLAS = ["S", "M", "L", "XL", "2XL"];
@@ -123,17 +125,63 @@
     }
     return copia; // fecha: ya vienen por orden de envío
   }
+  const colones = (n) => "₡" + Number(n || 0).toLocaleString("es-CR");
+  const montoDe = (p) => (Number.isFinite(p.monto) ? p.monto : 0);
+
+  // ¿Este envío pasa el filtro de puesto?
+  function pasaFiltroPuesto(p, fp) {
+    if (!fp) return true;
+    const c = cruce.porPago[p.id];
+    if (fp === "sin-inscripcion") return !c;
+    const ps = puestosDePago(p);
+    if (fp === "sin-puesto") return !!c && ps.length === 0;
+    return ps.map(String).includes(fp);
+  }
+
+  // Totales en colones: general, de lo que se ve y de lo seleccionado
+  function actualizarTotalesPagos() {
+    const total = pagos.reduce((s, p) => s + montoDe(p), 0);
+    const conMonto = pagos.filter((p) => montoDe(p) > 0).length;
+    const filtrando = pagosVisibles.length !== pagos.length;
+    const visibles = pagosVisibles.reduce((s, p) => s + montoDe(p), 0);
+    const sel = pagos.filter((p) => seleccionPagos.has(p.id));
+    const totalSel = sel.reduce((s, p) => s + montoDe(p), 0);
+    $("pagos-totales").innerHTML =
+      `<span class="chip chip-total">💰 Total a pagar: <b>${colones(total)}</b> <small>(${conMonto} de ${pagos.length} con monto)</small></span>` +
+      (filtrando ? `<span class="chip chip-total">Lo que se ve: <b>${colones(visibles)}</b> <small>(${pagosVisibles.length})</small></span>` : "") +
+      (sel.length ? `<span class="chip chip-total chip-sel">☑ Seleccionados: <b>${colones(totalSel)}</b> <small>(${sel.length})</small></span>` : "");
+    const todos = $("sel-todos-pagos");
+    const marcados = pagosVisibles.filter((p) => seleccionPagos.has(p.id)).length;
+    todos.checked = pagosVisibles.length > 0 && marcados === pagosVisibles.length;
+    todos.indeterminate = marcados > 0 && marcados < pagosVisibles.length;
+  }
+
   function pintarPagos() {
     $("pagos-enlace").textContent = location.origin + "/pago.html";
     const q = $("buscar-pagos").value.trim().toLowerCase().replace(/\s/g, "");
     const fm = $("filtro-metodo").value;
+
+    // Opciones del filtro por puesto (una por cada puesto creado)
+    const selP = $("filtro-puesto-pagos");
+    const actualP = selP.value;
+    const totalPuestos = asignacion ? asignacion.puestos || 0 : 0;
+    let opts = '<option value="">Todos los puestos</option>';
+    for (let n = 1; n <= totalPuestos; n++) opts += `<option value="${n}">Puesto ${n}</option>`;
+    opts += '<option value="sin-puesto">Sin puesto asignado</option><option value="sin-inscripcion">No aparece en inscritos</option>';
+    selP.innerHTML = opts;
+    selP.value = [...selP.options].some((o) => o.value === actualP) ? actualP : "";
+    const fp = selP.value;
+
     const filas = ordenarPagos(
       pagos.filter(
         (p) =>
           (!fm || p.metodo === fm) &&
+          pasaFiltroPuesto(p, fp) &&
           (!q || p.nombre.toLowerCase().replace(/\s/g, "").includes(q) || p.valor.toLowerCase().includes(q))
       )
     );
+    pagosVisibles = filas;
+
     const nS = pagos.filter((p) => p.metodo === "sinpe").length;
     const nI = pagos.filter((p) => p.metodo === "iban").length;
     $("pagos-resumen").innerHTML =
@@ -141,33 +189,37 @@
       (pagos.some((p) => !cruce.porPago[p.id])
         ? `<span class="chip chip-alerta">⚠ Sin inscripción: <b>${pagos.filter((p) => !cruce.porPago[p.id]).length}</b></span>`
         : "");
+
     $("cuerpo-pagos").innerHTML = filas.length
       ? filas
           .map(
             (p, i) => `<tr>
+        <td data-label="Sel."><input type="checkbox" data-sel-pago="${esc(p.id)}" aria-label="Seleccionar a ${esc(p.nombre)}"${seleccionPagos.has(p.id) ? " checked" : ""}></td>
         <td data-label="#">${i + 1}</td>
         <td data-label="Nombre">${esc(p.nombre)}</td>
         <td data-label="Método"><span class="badge-metodo ${p.metodo}">${metodoTexto(p.metodo)}</span></td>
         <td data-label="Teléfono / IBAN" class="nw">${esc(valorTexto(p))}</td>
         <td data-label="Inscrito">${celdaInscrito(p)}</td>
         <td data-label="Puesto">${celdaPuestoPago(p)}</td>
+        <td data-label="Monto (₡)" class="nw"><span class="monto-wrap">₡<input class="monto-input" inputmode="numeric" autocomplete="off" data-monto-id="${esc(p.id)}" value="${Number.isFinite(p.monto) ? p.monto : ""}" placeholder="0" aria-label="Monto a pagar a ${esc(p.nombre)}"></span></td>
         <td data-label="Fecha">${esc(fechaTexto(p.fecha))}</td>
         <td class="acciones"><button class="peligro" data-del-pago="${esc(p.id)}">Eliminar</button></td>
       </tr>`
           )
           .join("")
-      : '<tr><td colspan="8">' + (pagos.length ? "Sin resultados." : "Todavía no hay datos de pago enviados.") + "</td></tr>";
+      : '<tr><td colspan="10">' + (pagos.length ? "Sin resultados." : "Todavía no hay datos de pago enviados.") + "</td></tr>";
+    actualizarTotalesPagos();
   }
   function descargarPagosXlsx() {
     const filas = [
-      ["Nombre", "Método", "Teléfono / IBAN", "Inscrito", "Puesto", "Fecha"],
+      ["Nombre", "Método", "Teléfono / IBAN", "Inscrito", "Puesto", "Monto (₡)", "Fecha"],
       ...ordenarPagos(pagos).map((p) => {
         const c = cruce.porPago[p.id];
         const ps = puestosDePago(p);
-        return [p.nombre, metodoTexto(p.metodo), p.valor, c ? (c.estado === "si" ? "Sí" : "Posible") : "No", ps.length === 1 ? ps[0] : ps.join(", "), fechaExport(p.fecha)];
+        return [p.nombre, metodoTexto(p.metodo), p.valor, c ? (c.estado === "si" ? "Sí" : "Posible") : "No", ps.length === 1 ? ps[0] : ps.join(", "), Number.isFinite(p.monto) ? p.monto : "", fechaExport(p.fecha)];
       }),
     ];
-    const bytes = window.crearXlsx({ hoja: "Pagos", anchos: [36, 14, 30, 10, 10, 20], filas });
+    const bytes = window.crearXlsx({ hoja: "Pagos", anchos: [36, 14, 30, 10, 10, 14, 20], filas });
     descargarArchivo(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `pagos-${hoy()}.xlsx`);
   }
 
@@ -489,6 +541,48 @@
       $("ag-guardar").disabled = false;
     }
   });
+  $("filtro-puesto-pagos").addEventListener("change", pintarPagos);
+  // Monto por persona: el total se actualiza mientras escribís; se guarda al salir del campo o con Enter
+  $("cuerpo-pagos").addEventListener("input", (e) => {
+    if (!e.target.classList.contains("monto-input")) return;
+    e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10);
+    const p = pagos.find((x) => x.id === e.target.dataset.montoId);
+    if (!p) return;
+    if (e.target.value === "") delete p.monto;
+    else p.monto = Number(e.target.value);
+    actualizarTotalesPagos();
+  });
+  $("cuerpo-pagos").addEventListener("keydown", (e) => {
+    if (e.target.classList.contains("monto-input") && e.key === "Enter") e.target.blur();
+  });
+  $("cuerpo-pagos").addEventListener("change", async (e) => {
+    const t = e.target;
+    if (t.dataset.selPago) {
+      if (t.checked) seleccionPagos.add(t.dataset.selPago);
+      else seleccionPagos.delete(t.dataset.selPago);
+      return actualizarTotalesPagos();
+    }
+    if (t.classList.contains("monto-input")) {
+      t.classList.remove("guardado", "fallo");
+      try {
+        await api("/api/pagos", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: t.dataset.montoId, monto: t.value }),
+        });
+        t.classList.add("guardado");
+        setTimeout(() => t.classList.remove("guardado"), 1200);
+      } catch (err) {
+        t.classList.add("fallo");
+        alert(err.message);
+        await cargarPagos(); // vuelve al valor guardado en el servidor
+      }
+    }
+  });
+  $("sel-todos-pagos").addEventListener("change", (e) => {
+    pagosVisibles.forEach((p) => (e.target.checked ? seleccionPagos.add(p.id) : seleccionPagos.delete(p.id)));
+    pintarPagos();
+  });
   $("buscar-pagos").addEventListener("input", pintarPagos);
   $("filtro-metodo").addEventListener("change", pintarPagos);
   $("orden-pagos").addEventListener("change", pintarPagos);
@@ -514,6 +608,7 @@
     if (!confirm("¿Eliminar este dato de pago? Esta acción no se puede deshacer.")) return;
     try {
       await api("/api/pagos?id=" + encodeURIComponent(id), { method: "DELETE" });
+      seleccionPagos.delete(id);
       await cargarPagos();
     } catch (err) {
       alert(err.message);

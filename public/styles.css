@@ -226,3 +226,14 @@ body.imprimir-cuadros .cuadro-tallas { display: block; border-top: 1px solid var
 .pago-no { color: var(--muted); }
 .chip-pago { background: #eef3fb; }
 .chip-alerta { background: #fdecea; color: var(--error); }
+
+/* Montos y totales en colones (pestaña Pagos) */
+.totales-pago { margin-bottom: 4px; }
+.chip-total { background: #e6f4ee; font-size: 1rem; padding: 8px 14px; }
+.chip-total small { color: var(--muted); }
+.chip-sel { background: #e3ecfb; color: #0b3d91; }
+.monto-wrap { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+input.monto-input { width: 120px; min-width: 0; padding: 6px 8px; font-size: .95rem; text-align: right; }
+input.monto-input.guardado { border-color: var(--primary); background: #e6f4ee; }
+input.monto-input.fallo { border-color: var(--error); background: #fdecea; }
+#tab-pagos input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
