@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Administración - Participantes</title>
-  <link rel="stylesheet" href="styles.css?v=20261105k">
+  <link rel="stylesheet" href="styles.css?v=20261105l">
 </head>
 <body>
   <div class="contenedor" id="login-box">
@@ -169,6 +169,16 @@
     <div class="card oculto" id="tab-pagos">
       <p class="ayuda">Datos que las personas envían desde el enlace público <b><span id="pagos-enlace">/pago.html</span></b> para recibir su pago por SINPE Móvil o depósito a cuenta IBAN.</p>
       <div class="resumen" id="pagos-resumen"></div>
+      <div class="recibido-box">
+        <div class="campo">
+          <label for="monto-recibido">📥 Monto recibido (₡)</label>
+          <span class="monto-wrap">₡<input id="monto-recibido" class="monto-input" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Monto recibido en colones"></span>
+        </div>
+        <div class="campo campo-nota">
+          <label for="nota-recibido">Detalle (opcional)</label>
+          <input id="nota-recibido" maxlength="200" autocomplete="off" placeholder="Ej: depósito de quién, fecha o # de referencia">
+        </div>
+      </div>
       <div class="resumen totales-pago" id="pagos-totales"></div>
       <div class="barra">
         <input id="buscar-pagos" type="search" placeholder="Buscar por nombre, teléfono o IBAN…">
@@ -204,8 +214,8 @@
     </div>
   </div>
 
-  <script src="cruce.js?v=20261105k"></script>
-  <script src="xlsx.js?v=20261105k"></script>
-  <script src="admin.js?v=20261105k"></script>
+  <script src="cruce.js?v=20261105l"></script>
+  <script src="xlsx.js?v=20261105l"></script>
+  <script src="admin.js?v=20261105l"></script>
 </body>
 </html>

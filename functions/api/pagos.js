@@ -1,11 +1,31 @@
 import { json, verificarAdmin, listarPagos } from "./_util.js";
 
+const LLAVE_CONFIG = "pagos-config"; // monto recibido y nota (un solo registro)
+
+// Interpreta un monto en colones. Solo enteros: se aceptan separadores de miles
+// (150.000 / 150,000 / 150 000) pero NO decimales. Vacío o null = sin monto.
+// Devuelve { valor: number|null } o { error }.
+function parseMonto(crudo) {
+  if (crudo === null || crudo === undefined || String(crudo).trim() === "") return { valor: null };
+  const texto = String(crudo).replace(/[₡\s]/g, "");
+  let limpio = null;
+  if (/^\d{1,10}$/.test(texto)) limpio = texto;
+  else if (/^\d{1,3}([.,]\d{3})+$/.test(texto)) limpio = texto.replace(/[.,]/g, "");
+  if (limpio === null || limpio.length > 10) {
+    return { error: "El monto debe ser un número entero de colones, sin decimales (ej. 25000 o 25.000)." };
+  }
+  const valor = Number(limpio);
+  if (valor > 1_000_000_000) return { error: "El monto es demasiado grande." };
+  return { valor };
+}
+
 // GET /api/pagos  -> lista de datos de pago (solo admin)
 export async function onRequestGet({ request, env }) {
   const fallo = verificarAdmin(request, env);
   if (fallo) return fallo;
   if (!env.PARTICIPANTES) return json({ error: "Falta conectar el KV 'PARTICIPANTES' en Cloudflare." }, 500);
-  return json({ pagos: await listarPagos(env) });
+  const config = (await env.PARTICIPANTES.get(LLAVE_CONFIG, "json")) || {};
+  return json({ pagos: await listarPagos(env), config });
 }
 
 // DELETE /api/pagos?id=...  -> elimina un registro (solo admin)
@@ -30,6 +50,35 @@ export async function onRequestPut({ request, env }) {
     body = await request.json();
   } catch {
     return json({ error: "Datos inválidos." }, 400);
+  }
+
+  // ---- Monto recibido (lo que otra persona nos deposita para repartir) y su detalle
+  if (Object.prototype.hasOwnProperty.call(body, "recibido")) {
+    const m = parseMonto(body.recibido);
+    if (m.error) return json({ error: m.error }, 400);
+    const actual = (await env.PARTICIPANTES.get(LLAVE_CONFIG, "json")) || {};
+    const config = { ...actual };
+    if (m.valor === null) delete config.recibido;
+    else config.recibido = m.valor;
+    if (Object.prototype.hasOwnProperty.call(body, "nota")) {
+      const nota = String(body.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+      if (nota) config.nota = nota;
+      else delete config.nota;
+    }
+    config.fecha = new Date().toISOString();
+    await env.PARTICIPANTES.put(LLAVE_CONFIG, JSON.stringify(config));
+    return json({ ok: true, config });
+  }
+  // Solo la nota (sin tocar el monto)
+  if (Object.prototype.hasOwnProperty.call(body, "nota") && !Object.prototype.hasOwnProperty.call(body, "id") && !Object.prototype.hasOwnProperty.call(body, "ids")) {
+    const actual = (await env.PARTICIPANTES.get(LLAVE_CONFIG, "json")) || {};
+    const config = { ...actual };
+    const nota = String(body.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (nota) config.nota = nota;
+    else delete config.nota;
+    config.fecha = new Date().toISOString();
+    await env.PARTICIPANTES.put(LLAVE_CONFIG, JSON.stringify(config));
+    return json({ ok: true, config });
   }
 
   // ---- Marcar como pagado / pendiente (uno o varios)
@@ -67,20 +116,9 @@ export async function onRequestPut({ request, env }) {
   const id = String(body.id ?? "");
   if (!/^[0-9a-f-]{36}$/.test(id)) return json({ error: "Identificador inválido." }, 400);
 
-  let monto = null;
-  const crudo = body.monto;
-  if (crudo !== null && crudo !== undefined && String(crudo).trim() !== "") {
-    // Solo enteros. Se aceptan separadores de miles (150.000 / 150,000 / 150 000) pero NO decimales.
-    const texto = String(crudo).replace(/[₡\s]/g, "");
-    let limpio = null;
-    if (/^\d{1,10}$/.test(texto)) limpio = texto;
-    else if (/^\d{1,3}([.,]\d{3})+$/.test(texto)) limpio = texto.replace(/[.,]/g, "");
-    if (limpio === null || limpio.length > 10) {
-      return json({ error: "El monto debe ser un número entero de colones, sin decimales (ej. 25000 o 25.000)." }, 400);
-    }
-    monto = Number(limpio);
-    if (monto > 1_000_000_000) return json({ error: "El monto es demasiado grande." }, 400);
-  }
+  const m = parseMonto(body.monto);
+  if (m.error) return json({ error: m.error }, 400);
+  const monto = m.valor;
 
   const key = `pago:${id}`;
   const actual = await env.PARTICIPANTES.get(key, "json");

@@ -4,6 +4,7 @@
   let datos = [];
   let asignacion = null;
   let pagos = [];
+  let pagosConfig = {}; // monto recibido y detalle (se guardan en el servidor)
   let pagosVisibles = []; // envíos que se ven en la tabla (según filtros)
   let cruce = { porCedula: {}, porPago: {} }; // resultado del cruce participantes <-> pagos
   let editando = null; // cédula de la fila que se está editando
@@ -52,13 +53,18 @@
   // ---- Pestaña Pagos ----
   async function cargarPagos() {
     try {
-      pagos = (await api("/api/pagos")).pagos || [];
+      const r = await api("/api/pagos");
+      pagos = r.pagos || [];
+      pagosConfig = r.config || {};
     } catch {
       pagos = [];
     }
     recalcularCruce();
     pintar();
     pintarPagos();
+    // campos de "monto recibido" (sin pisar lo que se esté escribiendo)
+    if (document.activeElement !== $("monto-recibido")) $("monto-recibido").value = Number.isFinite(pagosConfig.recibido) ? pagosConfig.recibido : "";
+    if (document.activeElement !== $("nota-recibido")) $("nota-recibido").value = pagosConfig.nota || "";
   }
 
   // ---- Cruce participantes <-> pagos (por nombre) ----
@@ -137,6 +143,27 @@
     return ps.map(String).includes(fp);
   }
 
+  // Comparación entre lo que se recibió y lo que hay que pagar
+  function chipsRecibido(totalAPagar, totalPagado) {
+    const rec = pagosConfig.recibido;
+    if (!Number.isFinite(rec)) {
+      return '<span class="chip chip-total chip-nota">Anotá el monto recibido para ver cuánto sobra o falta.</span>';
+    }
+    const dif = rec - totalAPagar; // contra el total de todos los envíos con monto
+    const saldo = rec - totalPagado; // lo que queda en mano después de lo ya pagado
+    const chipDif =
+      dif > 0
+        ? `<span class="chip chip-total">➕ Sobran vs. total a pagar: <b>${colones(dif)}</b></span>`
+        : dif < 0
+        ? `<span class="chip chip-total chip-falta">⚠ Faltan para cubrir el total: <b>${colones(-dif)}</b></span>`
+        : '<span class="chip chip-total">✔ Lo recibido cubre el total justo</span>';
+    const chipSaldo =
+      saldo >= 0
+        ? `<span class="chip chip-total chip-sel">🏦 Saldo disponible (recibido − ya pagado): <b>${colones(saldo)}</b></span>`
+        : `<span class="chip chip-total chip-falta">⚠ Pagado de más que lo recibido: <b>${colones(-saldo)}</b></span>`;
+    return `<span class="chip chip-total">📥 Recibido: <b>${colones(rec)}</b></span>` + chipDif + chipSaldo;
+  }
+
   // Totales en colones: a pagar, ya pagado, pendiente (y lo que se ve si hay filtros)
   function actualizarTotalesPagos() {
     const total = pagos.reduce((s, p) => s + montoDe(p), 0);
@@ -151,7 +178,8 @@
       `<span class="chip chip-total">💰 Total a pagar: <b>${colones(total)}</b> <small>(${conMonto} de ${pagos.length} con monto)</small></span>` +
       `<span class="chip chip-total chip-sel">✅ Ya pagado: <b>${colones(totalPagado)}</b> <small>(${pagadosL.length})</small></span>` +
       `<span class="chip chip-total chip-pend">⏳ Pendiente: <b>${colones(totalPend)}</b> <small>(${pendientesL.length})</small></span>` +
-      (filtrando ? `<span class="chip chip-total">Lo que se ve: <b>${colones(visibles)}</b> <small>(${pagosVisibles.length})</small></span>` : "");
+      (filtrando ? `<span class="chip chip-total">Lo que se ve: <b>${colones(visibles)}</b> <small>(${pagosVisibles.length})</small></span>` : "") +
+      chipsRecibido(total, totalPagado);
     const todos = $("sel-todos-pagos");
     const marcados = pagosVisibles.filter((p) => p.pagado).length;
     todos.checked = pagosVisibles.length > 0 && marcados === pagosVisibles.length;
@@ -603,6 +631,46 @@
         alert(err.message);
         await cargarPagos(); // vuelve al valor guardado en el servidor
       }
+    }
+  });
+  // Monto recibido: el total se compara en vivo; se guarda al salir del campo o con Enter
+  $("monto-recibido").addEventListener("input", (e) => {
+    e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10);
+    if (e.target.value === "") delete pagosConfig.recibido;
+    else pagosConfig.recibido = Number(e.target.value);
+    actualizarTotalesPagos();
+  });
+  $("monto-recibido").addEventListener("keydown", (e) => e.key === "Enter" && e.target.blur());
+  $("monto-recibido").addEventListener("change", async (e) => {
+    const t = e.target;
+    t.classList.remove("guardado", "fallo");
+    try {
+      const r = await api("/api/pagos", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recibido: t.value }),
+      });
+      pagosConfig = r.config || {};
+      t.classList.add("guardado");
+      setTimeout(() => t.classList.remove("guardado"), 1200);
+    } catch (err) {
+      t.classList.add("fallo");
+      alert("No se pudo guardar: " + err.message);
+      await cargarPagos();
+    }
+  });
+  $("nota-recibido").addEventListener("keydown", (e) => e.key === "Enter" && e.target.blur());
+  $("nota-recibido").addEventListener("change", async (e) => {
+    try {
+      const r = await api("/api/pagos", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nota: e.target.value }),
+      });
+      pagosConfig = r.config || {};
+    } catch (err) {
+      alert("No se pudo guardar: " + err.message);
+      await cargarPagos();
     }
   });
   $("filtro-estado-pago").addEventListener("change", pintarPagos);

@@ -241,3 +241,11 @@ input.monto-input.fallo { border-color: var(--error); background: #fdecea; }
 tr.pagada td { background: #f1f8f4; }
 tr.pagada input.monto-input { background: #f1f8f4; }
 .chip-pend { background: #fff3dc; color: #8a5a00; }
+
+/* Monto recibido (pestaña Pagos) */
+.recibido-box { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; background: #eef3fb; border: 1px solid #c9d8f0; border-radius: 10px; padding: 12px 14px; margin: 10px 0; }
+.recibido-box .campo label { display: block; margin: 0 0 4px; font-size: .9rem; color: #0b3d91; }
+.recibido-box .campo-nota { flex: 1 1 280px; }
+.recibido-box input#monto-recibido { width: 160px; }
+.chip-falta { background: #fdecea; color: var(--error); }
+.chip-nota { background: #f2f5f4; color: var(--muted); font-weight: 400; }
