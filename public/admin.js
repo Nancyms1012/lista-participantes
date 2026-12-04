@@ -674,22 +674,63 @@
     }
   });
   $("filtro-estado-pago").addEventListener("change", pintarPagos);
+  // ---- Avisos dentro de la página (no dependen de los cuadros emergentes del navegador) ----
+  let resolverAviso = null;
+  let temporizadorAviso = null;
+  function ocultarAviso() {
+    $("pagos-aviso").className = "aviso-barra oculto";
+  }
+  function avisoPagos(texto, tipo) {
+    clearTimeout(temporizadorAviso);
+    const box = $("pagos-aviso");
+    box.className = "aviso-barra " + (tipo || "");
+    box.textContent = texto;
+    temporizadorAviso = setTimeout(ocultarAviso, 7000);
+  }
+  function confirmarInline(texto, etiquetaSi) {
+    if (resolverAviso) resolverAviso(false); // si había otra pregunta abierta, se cancela
+    clearTimeout(temporizadorAviso);
+    return new Promise((resolve) => {
+      resolverAviso = resolve;
+      const box = $("pagos-aviso");
+      box.className = "aviso-barra aviso-confirmar";
+      box.innerHTML = `<span>${esc(texto)}</span><button type="button" id="aviso-si">${esc(etiquetaSi)}</button><button type="button" id="aviso-no" class="secundario">Cancelar</button>`;
+      const cerrar = (v) => {
+        resolverAviso = null;
+        ocultarAviso();
+        resolve(v);
+      };
+      $("aviso-si").addEventListener("click", () => cerrar(true));
+      $("aviso-no").addEventListener("click", () => cerrar(false));
+      $("aviso-si").focus();
+    });
+  }
+
+  // Casilla de arriba: marcar o desmarcar como pagados todos los envíos que se ven en la tabla
   $("sel-todos-pagos").addEventListener("change", async (e) => {
     const marcar = e.target.checked;
     const afectados = pagosVisibles.filter((p) => !!p.pagado !== marcar);
-    if (!afectados.length) return;
-    if (!confirm(`¿${marcar ? "Marcar como PAGADOS" : "Desmarcar como pagados"} los ${afectados.length} envíos que se ven en la tabla?`)) {
+    if (!afectados.length) {
+      avisoPagos(marcar ? "Todos los que se ven ya están marcados como pagados." : "Ninguno de los que se ven está marcado como pagado.", "");
       return pintarPagos();
     }
+    const ok = await confirmarInline(
+      `¿${marcar ? "Marcar como PAGADOS" : "Quitar la marca de pagado a"} los ${afectados.length} envíos que se ven en la tabla?`,
+      marcar ? "Sí, marcar como pagados" : "Sí, quitar la marca"
+    );
+    if (!ok) return pintarPagos();
+    e.target.disabled = true;
     try {
       const r = await api("/api/pagos", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: afectados.map((p) => p.id), pagado: marcar }),
       });
+      let n = 0;
       afectados.forEach((p) => {
         const d = r.actualizados && r.actualizados[p.id];
         if (!d) return;
+        n++;
         if (d.pagado) {
           p.pagado = true;
           p.fechaPago = d.fechaPago;
@@ -698,10 +739,13 @@
           delete p.fechaPago;
         }
       });
-      pintarPagos();
+      avisoPagos(`✅ ${n} envío${n === 1 ? "" : "s"} ${marcar ? "marcado" + (n === 1 ? "" : "s") + " como pagado" + (n === 1 ? "" : "s") : "sin marca de pagado"}.`, "ok");
     } catch (err) {
-      alert("No se pudo guardar: " + err.message);
+      avisoPagos("⚠ No se pudo guardar: " + err.message, "error");
       await cargarPagos();
+    } finally {
+      e.target.disabled = false;
+      pintarPagos();
     }
   });
   $("buscar-pagos").addEventListener("input", pintarPagos);

@@ -249,3 +249,10 @@ tr.pagada input.monto-input { background: #f1f8f4; }
 .recibido-box input#monto-recibido { width: 160px; }
 .chip-falta { background: #fdecea; color: var(--error); }
 .chip-nota { background: #f2f5f4; color: var(--muted); font-weight: 400; }
+
+/* Avisos dentro de la página (pestaña Pagos) */
+.aviso-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; margin: 8px 0; font-weight: 600; background: #f2f5f4; }
+.aviso-barra.ok { background: #e6f4ee; color: var(--primary-dark); }
+.aviso-barra.error { background: #fdecea; color: var(--error); }
+.aviso-barra.aviso-confirmar { background: #fff3dc; color: #6b4a00; border: 1px solid #f0d28a; }
+.aviso-barra button { width: auto; padding: 8px 14px; margin: 0; }
