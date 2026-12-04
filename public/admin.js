@@ -133,6 +133,12 @@
   const colones = (n) => "₡" + Number(n || 0).toLocaleString("es-CR");
   const montoDe = (p) => (Number.isFinite(p.monto) ? p.monto : 0);
 
+  // Cuentas desde las que se transfirió (las que ya se escribieron al menos una vez)
+  const origenesUsados = () => [...new Set(pagos.map((p) => p.origen).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  function refrescarListaOrigenes() {
+    $("lista-origenes").innerHTML = origenesUsados().map((o) => `<option value="${esc(o)}"></option>`).join("");
+  }
+
   // ¿Este envío pasa el filtro de puesto?
   function pasaFiltroPuesto(p, fp) {
     if (!fp) return true;
@@ -141,6 +147,23 @@
     const ps = puestosDePago(p);
     if (fp === "sin-puesto") return !!c && ps.length === 0;
     return ps.map(String).includes(fp);
+  }
+
+  // Cuánto se transfirió desde cada cuenta y cuántos pagados no tienen cuenta anotada
+  function chipsOrigen() {
+    const porCuenta = {};
+    pagos.forEach((p) => {
+      if (!p.origen) return;
+      const o = (porCuenta[p.origen] = porCuenta[p.origen] || { monto: 0, n: 0 });
+      o.monto += montoDe(p);
+      o.n++;
+    });
+    const nombres = Object.keys(porCuenta).sort((a, b) => a.localeCompare(b, "es"));
+    const sinCuenta = pagos.filter((p) => p.pagado && !p.origen).length;
+    return (
+      nombres.map((n) => `<span class="chip chip-total chip-origen">📤 ${esc(n)}: <b>${colones(porCuenta[n].monto)}</b> <small>(${porCuenta[n].n})</small></span>`).join("") +
+      (sinCuenta ? `<span class="chip chip-total chip-falta">⚠ Pagados sin cuenta anotada: <b>${sinCuenta}</b></span>` : "")
+    );
   }
 
   // Comparación entre lo que se recibió y lo que hay que pagar
@@ -179,7 +202,8 @@
       `<span class="chip chip-total chip-sel">✅ Ya pagado: <b>${colones(totalPagado)}</b> <small>(${pagadosL.length})</small></span>` +
       `<span class="chip chip-total chip-pend">⏳ Pendiente: <b>${colones(totalPend)}</b> <small>(${pendientesL.length})</small></span>` +
       (filtrando ? `<span class="chip chip-total">Lo que se ve: <b>${colones(visibles)}</b> <small>(${pagosVisibles.length})</small></span>` : "") +
-      chipsRecibido(total, totalPagado);
+      chipsRecibido(total, totalPagado) +
+      chipsOrigen();
     const todos = $("sel-todos-pagos");
     const marcados = pagosVisibles.filter((p) => p.pagado).length;
     todos.checked = pagosVisibles.length > 0 && marcados === pagosVisibles.length;
@@ -191,6 +215,17 @@
     const q = $("buscar-pagos").value.trim().toLowerCase().replace(/\s/g, "");
     const fm = $("filtro-metodo").value;
     const fe = $("filtro-estado-pago").value;
+
+    // Opciones del filtro por cuenta de origen
+    const selO = $("filtro-origen");
+    const actualO = selO.value;
+    selO.innerHTML =
+      '<option value="">Todas las cuentas</option>' +
+      origenesUsados().map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("") +
+      '<option value="__sin__">Sin cuenta anotada</option>';
+    selO.value = [...selO.options].some((o) => o.value === actualO) ? actualO : "";
+    const fo = selO.value;
+    refrescarListaOrigenes();
 
     // Opciones del filtro por puesto (una por cada puesto creado)
     const selP = $("filtro-puesto-pagos");
@@ -209,6 +244,7 @@
           (!fm || p.metodo === fm) &&
           pasaFiltroPuesto(p, fp) &&
           (!fe || (fe === "pagado" ? !!p.pagado : !p.pagado)) &&
+          (!fo || (fo === "__sin__" ? !p.origen : p.origen === fo)) &&
           (!q || p.nombre.toLowerCase().replace(/\s/g, "").includes(q) || p.valor.toLowerCase().includes(q))
       )
     );
@@ -234,24 +270,25 @@
         <td data-label="Inscrito">${celdaInscrito(p)}</td>
         <td data-label="Puesto">${celdaPuestoPago(p)}</td>
         <td data-label="Monto (₡)" class="nw"><span class="monto-wrap">₡<input class="monto-input" inputmode="numeric" autocomplete="off" data-monto-id="${esc(p.id)}" value="${Number.isFinite(p.monto) ? p.monto : ""}" placeholder="0" aria-label="Monto a pagar a ${esc(p.nombre)}"></span></td>
+        <td data-label="Transferido desde"><input class="origen-input" list="lista-origenes" maxlength="60" autocomplete="off" data-origen-id="${esc(p.id)}" value="${esc(p.origen || "")}" placeholder="Cuenta…" aria-label="Cuenta desde la que se transfirió a ${esc(p.nombre)}"></td>
         <td data-label="Fecha">${esc(fechaTexto(p.fecha))}</td>
         <td class="acciones"><button class="peligro" data-del-pago="${esc(p.id)}">Eliminar</button></td>
       </tr>`
           )
           .join("")
-      : '<tr><td colspan="10">' + (pagos.length ? "Sin resultados." : "Todavía no hay datos de pago enviados.") + "</td></tr>";
+      : '<tr><td colspan="11">' + (pagos.length ? "Sin resultados." : "Todavía no hay datos de pago enviados.") + "</td></tr>";
     actualizarTotalesPagos();
   }
   function descargarPagosXlsx() {
     const filas = [
-      ["Nombre", "Método", "Teléfono / IBAN", "Inscrito", "Puesto", "Monto (₡)", "Pagado", "Fecha de pago", "Fecha de envío"],
+      ["Nombre", "Método", "Teléfono / IBAN", "Inscrito", "Puesto", "Monto (₡)", "Pagado", "Fecha de pago", "Transferido desde", "Fecha de envío"],
       ...ordenarPagos(pagos).map((p) => {
         const c = cruce.porPago[p.id];
         const ps = puestosDePago(p);
-        return [p.nombre, metodoTexto(p.metodo), p.valor, c ? (c.estado === "si" ? "Sí" : "Posible") : "No", ps.length === 1 ? ps[0] : ps.join(", "), Number.isFinite(p.monto) ? p.monto : "", p.pagado ? "Sí" : "No", p.pagado && p.fechaPago ? fechaExport(p.fechaPago) : "", fechaExport(p.fecha)];
+        return [p.nombre, metodoTexto(p.metodo), p.valor, c ? (c.estado === "si" ? "Sí" : "Posible") : "No", ps.length === 1 ? ps[0] : ps.join(", "), Number.isFinite(p.monto) ? p.monto : "", p.pagado ? "Sí" : "No", p.pagado && p.fechaPago ? fechaExport(p.fechaPago) : "", p.origen || "", fechaExport(p.fecha)];
       }),
     ];
-    const bytes = window.crearXlsx({ hoja: "Pagos", anchos: [36, 14, 30, 10, 10, 14, 10, 20, 20], filas });
+    const bytes = window.crearXlsx({ hoja: "Pagos", anchos: [36, 14, 30, 10, 10, 14, 10, 20, 26, 20], filas });
     descargarArchivo(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `pagos-${hoy()}.xlsx`);
   }
 
@@ -670,6 +707,71 @@
       pagosConfig = r.config || {};
     } catch (err) {
       alert("No se pudo guardar: " + err.message);
+      await cargarPagos();
+    }
+  });
+  $("filtro-origen").addEventListener("change", pintarPagos);
+  // Cuenta de origen por persona: se guarda al salir del campo o con Enter
+  $("cuerpo-pagos").addEventListener("keydown", (e) => {
+    if (e.target.classList.contains("origen-input") && e.key === "Enter") e.target.blur();
+  });
+  $("cuerpo-pagos").addEventListener("change", async (e) => {
+    const t = e.target;
+    if (!t.classList.contains("origen-input")) return;
+    const p = pagos.find((x) => x.id === t.dataset.origenId);
+    const nuevo = t.value.replace(/\s+/g, " ").trim();
+    t.classList.remove("guardado", "fallo");
+    try {
+      await api("/api/pagos", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: t.dataset.origenId, origen: nuevo }),
+      });
+      if (p) {
+        if (nuevo) p.origen = nuevo;
+        else delete p.origen;
+      }
+      t.value = nuevo;
+      t.classList.add("guardado");
+      setTimeout(() => t.classList.remove("guardado"), 1200);
+      refrescarListaOrigenes();
+      actualizarTotalesPagos();
+      // si cambió el conjunto de cuentas, se actualiza el filtro sin perder lo que se está viendo
+      const filtro = $("filtro-origen");
+      if (![...filtro.options].some((o) => o.value === nuevo) || (p === undefined)) pintarPagos();
+    } catch (err) {
+      t.classList.add("fallo");
+      alert("No se pudo guardar: " + err.message);
+      await cargarPagos();
+    }
+  });
+  // Asignar la misma cuenta a todos los envíos que se ven en la tabla
+  $("aplicar-origen").addEventListener("click", async () => {
+    const origen = $("origen-masivo").value.replace(/\s+/g, " ").trim();
+    if (!origen) return avisoPagos("Escribí primero desde qué cuenta se transfirió.", "error");
+    if (!pagosVisibles.length) return avisoPagos("No hay envíos en la tabla para asignar.", "error");
+    const ok = await confirmarInline(
+      `¿Anotar «${origen}» como cuenta de origen de los ${pagosVisibles.length} envíos que se ven en la tabla?`,
+      "Sí, anotar"
+    );
+    if (!ok) return;
+    try {
+      const r = await api("/api/pagos", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: pagosVisibles.map((p) => p.id), origen }),
+      });
+      let n = 0;
+      pagosVisibles.forEach((p) => {
+        if (r.actualizados && p.id in r.actualizados) {
+          p.origen = origen;
+          n++;
+        }
+      });
+      avisoPagos(`✅ «${origen}» anotada en ${n} envío${n === 1 ? "" : "s"}.`, "ok");
+      pintarPagos();
+    } catch (err) {
+      avisoPagos("⚠ No se pudo guardar: " + err.message, "error");
       await cargarPagos();
     }
   });

@@ -81,6 +81,32 @@ export async function onRequestPut({ request, env }) {
     return json({ ok: true, config });
   }
 
+  // ---- Cuenta de origen de la transferencia (quién o desde dónde se pagó): uno o varios envíos
+  if (Object.prototype.hasOwnProperty.call(body, "origen")) {
+    const ids = Array.isArray(body.ids) ? body.ids : [body.id];
+    if (!ids.length || ids.length > 1000 || !ids.every((x) => /^[0-9a-f-]{36}$/.test(String(x)))) {
+      return json({ error: "Identificador inválido." }, 400);
+    }
+    const origen = String(body.origen ?? "")
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (origen.length > 60) return json({ error: "El nombre de la cuenta es demasiado largo (máximo 60 caracteres)." }, 400);
+    const resultado = {};
+    for (const id of ids) {
+      const key = `pago:${id}`;
+      const actual = await env.PARTICIPANTES.get(key, "json");
+      if (!actual) continue;
+      const registro = { ...actual };
+      if (origen) registro.origen = origen;
+      else delete registro.origen;
+      await env.PARTICIPANTES.put(key, JSON.stringify(registro), { metadata: registro });
+      resultado[id] = origen || null;
+    }
+    if (!Object.keys(resultado).length) return json({ error: "Esos registros ya no existen. Actualizá la lista." }, 404);
+    return json({ ok: true, actualizados: resultado });
+  }
+
   // ---- Marcar como pagado / pendiente (uno o varios)
   if (typeof body.pagado === "boolean") {
     const ids = Array.isArray(body.ids) ? body.ids : [body.id];

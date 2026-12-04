@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Administración - Participantes</title>
-  <link rel="stylesheet" href="styles.css?v=20261105m">
+  <link rel="stylesheet" href="styles.css?v=20261105n">
 </head>
 <body>
   <div class="contenedor" id="login-box">
@@ -195,6 +195,9 @@
           <option value="pendiente">Solo pendientes</option>
           <option value="pagado">Solo pagados</option>
         </select>
+        <select id="filtro-origen" class="filtro" title="Filtrar por cuenta desde la que se transfirió">
+          <option value="">Todas las cuentas</option>
+        </select>
         <select id="orden-pagos" class="filtro" title="Ordenar la tabla">
           <option value="fecha">Ordenar: más antiguos primero</option>
           <option value="puesto">Ordenar: por puesto</option>
@@ -203,11 +206,17 @@
         <button id="copiar-enlace" class="secundario">🔗 Copiar enlace</button>
         <button id="xlsx-pagos">⬇ Excel (.xlsx)</button>
       </div>
+      <div class="origen-masivo">
+        <label for="origen-masivo">📤 Transferido desde:</label>
+        <input id="origen-masivo" list="lista-origenes" maxlength="60" autocomplete="off" placeholder="Ej: Cuenta BAC de Juan">
+        <button id="aplicar-origen" class="secundario" type="button">Aplicar a los que se ven</button>
+      </div>
+      <datalist id="lista-origenes"></datalist>
       <div id="pagos-aviso" class="aviso-barra oculto" role="alert" aria-live="polite"></div>
       <div class="tabla-wrap">
         <table>
           <thead>
-            <tr><th><input type="checkbox" id="sel-todos-pagos" title="Marcar o desmarcar como pagados todos los que se ven" aria-label="Marcar todos como pagados"> Pagado</th><th>#</th><th>Nombre</th><th>Método</th><th>Teléfono / IBAN</th><th>Inscrito</th><th>Puesto</th><th>Monto (₡)</th><th>Fecha</th><th></th></tr>
+            <tr><th><input type="checkbox" id="sel-todos-pagos" title="Marcar o desmarcar como pagados todos los que se ven" aria-label="Marcar todos como pagados"> Pagado</th><th>#</th><th>Nombre</th><th>Método</th><th>Teléfono / IBAN</th><th>Inscrito</th><th>Puesto</th><th>Monto (₡)</th><th>Transferido desde</th><th>Fecha</th><th></th></tr>
           </thead>
           <tbody id="cuerpo-pagos"></tbody>
         </table>
@@ -215,8 +224,8 @@
     </div>
   </div>
 
-  <script src="cruce.js?v=20261105m"></script>
-  <script src="xlsx.js?v=20261105m"></script>
-  <script src="admin.js?v=20261105m"></script>
+  <script src="cruce.js?v=20261105n"></script>
+  <script src="xlsx.js?v=20261105n"></script>
+  <script src="admin.js?v=20261105n"></script>
 </body>
 </html>

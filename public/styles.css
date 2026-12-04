@@ -256,3 +256,13 @@ tr.pagada input.monto-input { background: #f1f8f4; }
 .aviso-barra.error { background: #fdecea; color: var(--error); }
 .aviso-barra.aviso-confirmar { background: #fff3dc; color: #6b4a00; border: 1px solid #f0d28a; }
 .aviso-barra button { width: auto; padding: 8px 14px; margin: 0; }
+
+/* Cuenta de origen de la transferencia (pestaña Pagos) */
+.origen-masivo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.origen-masivo label { margin: 0; font-weight: 600; color: #0b3d91; }
+.origen-masivo input { flex: 1 1 260px; max-width: 420px; }
+.origen-masivo button { width: auto; margin: 0; }
+input.origen-input { width: 150px; min-width: 0; padding: 6px 8px; font-size: .9rem; }
+input.origen-input.guardado { border-color: var(--primary); background: #e6f4ee; }
+input.origen-input.fallo { border-color: var(--error); background: #fdecea; }
+.chip-origen { background: #eef3fb; color: #0b3d91; }
