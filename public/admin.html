@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Administración - Participantes</title>
-  <link rel="stylesheet" href="styles.css?v=20261105r">
+  <link rel="stylesheet" href="styles.css?v=20261105s">
 </head>
 <body>
   <div class="contenedor" id="login-box">
@@ -181,12 +181,12 @@
       </div>
       <div class="totales-pago" id="pagos-totales"></div>
       <details class="otros-box" id="pagos-otros">
-        <summary>➕ Otros (monto aparte) <span id="otros-resumen"></span></summary>
+        <summary>➕ Otros (monto aparte)</summary>
         <div class="otros-linea">
           <span class="monto-wrap">₡<input id="monto-otros" class="monto-input" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Otros: monto en colones"></span>
           <input id="nota-otros" maxlength="200" autocomplete="off" placeholder="Detalle (ej: comisiones, papelería)" aria-label="Detalle de otros">
         </div>
-        <p class="ayuda">Este monto se suma al total general, pero no pertenece a ninguna persona de la lista.</p>
+        <p class="ayuda">Este monto se resta del saldo disponible y no pertenece a ninguna persona de la lista.</p>
       </details>
       <div class="totales-pago" id="pagos-cuentas"></div>
       <div class="barra">
@@ -233,8 +233,8 @@
     </div>
   </div>
 
-  <script src="cruce.js?v=20261105r"></script>
-  <script src="xlsx.js?v=20261105r"></script>
-  <script src="admin.js?v=20261105r"></script>
+  <script src="cruce.js?v=20261105s"></script>
+  <script src="xlsx.js?v=20261105s"></script>
+  <script src="admin.js?v=20261105s"></script>
 </body>
 </html>

@@ -178,16 +178,16 @@
   }
 
   // Comparación entre lo que se recibió y lo que hay que pagar
-  function chipsRecibido(totalPagado) {
+  function chipsRecibido(totalPagado, otros) {
     const rec = pagosConfig.recibido;
     if (!Number.isFinite(rec)) {
       return '<span class="chip chip-total chip-nota">Anotá el monto recibido para ver el saldo disponible.</span>';
     }
-    const saldo = rec - totalPagado; // lo que queda en mano después de lo ya pagado
+    const saldo = rec - totalPagado - otros; // lo recibido menos lo ya pagado y menos "Otros"
     const chipSaldo =
       saldo >= 0
         ? `<span class="chip chip-total chip-sel">🏦 Saldo disponible: <b>${colones(saldo)}</b></span>`
-        : `<span class="chip chip-total chip-falta">⚠ Pagado de más que lo recibido: <b>${colones(-saldo)}</b></span>`;
+        : `<span class="chip chip-total chip-falta">⚠ Se gastó más de lo recibido: <b>${colones(-saldo)}</b></span>`;
     return `<span class="chip chip-total">📥 Recibido: <b>${colones(rec)}</b></span>` + chipSaldo;
   }
   function actualizarTotalesPagos() {
@@ -203,23 +203,15 @@
       `<span class="chip chip-total">💰 Total a pagar: <b>${colones(total)}</b> <small>(${conMonto} de ${pagos.length} con monto)</small></span>` +
       `<span class="chip chip-total chip-sel">✅ Ya pagado: <b>${colones(totalPagado)}</b> <small>(${pagadosL.length})</small></span>` +
       `<span class="chip chip-total chip-pend">⏳ Pendiente: <b>${colones(totalPend)}</b> <small>(${pendientesL.length})</small></span>`;
-    const fila2 = chipsRecibido(totalPagado);
-    // "Otros": monto aparte que se suma al total general (no es de ninguna persona)
-    const otros = Number.isFinite(pagosConfig.otros) ? pagosConfig.otros : 0;
-    $("otros-resumen").textContent = otros > 0 ? "· " + colones(otros) : "";
-    const filaOtros =
-      otros > 0
-        ? `<span class="chip chip-total">➕ Otros: <b>${colones(otros)}</b>${pagosConfig.otrosNota ? ` <small>(${esc(pagosConfig.otrosNota)})</small>` : ""}</span>` +
-          `<span class="chip chip-total chip-sel">💰 Total general (personas + otros): <b>${colones(total + otros)}</b></span>`
-        : "";
+    const otros = Number.isFinite(pagosConfig.otros) ? pagosConfig.otros : 0; // "Otros": se resta del saldo disponible
+    const fila2 = chipsRecibido(totalPagado, otros);
     const fila3 = chipsOrigen(); // cuentas desde las que se transfirió
     const fila4 = filtrando
       ? `<span class="chip chip-total">Lo que se ve: <b>${colones(visibles)}</b> <small>(${pagosVisibles.length})</small></span>`
       : "";
     $("pagos-totales").innerHTML =
       `<div class="fila-totales una-linea">${fila1}</div>` +
-      `<div class="fila-totales">${fila2}</div>` +
-      (filaOtros ? `<div class="fila-totales">${filaOtros}</div>` : "");
+      `<div class="fila-totales">${fila2}</div>`;
     $("pagos-cuentas").innerHTML =
       (fila3 ? `<div class="fila-totales">${fila3}</div>` : "") +
       (fila4 ? `<div class="fila-totales">${fila4}</div>` : "");
